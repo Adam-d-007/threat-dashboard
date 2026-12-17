@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import yaml
 
 from monitor.ai.client import AiUnavailable
+from monitor.fetching import CONFIG
 from monitor.incidents import seed
 from monitor.scoring import assessor, due_slot, score
 from monitor.tests.helpers import FakeAi
 from monitor.tests.test_incidents import v1_event
-from pipeline.main import CONFIG
 from pipeline.process.normalize import item_id
 from pipeline.score.terrorism import score_region, update_anchor_history
 

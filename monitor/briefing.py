@@ -73,7 +73,7 @@ def watchlist(config_dir: Path, found: list[WatchlistEntry], previous: list[Watc
     """Hand-entered dates (verified), then dates from the news (unverified): this run's and
     earlier ones still ahead. Future only; a day that has a hand-entered date takes no other."""
     today = now.date()
-    manual = [e for e in old.watchlist(config_dir / "watchlist.yaml", None, set(), now)]
+    manual = old.watchlist(config_dir / "watchlist.yaml", now)
     days = {e.date for e in manual}
     news: dict[tuple, WatchlistEntry] = {}
     for e in [*found, *(p for p in previous if p.origin == "news")]:

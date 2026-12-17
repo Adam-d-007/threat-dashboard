@@ -76,9 +76,8 @@ incidents:
   current_days: 60    # incidents/current.json
 
 score:
-  # Hours (UTC) from which a scoring slot may run. While the old pipeline runs beside this one
-  # they are an hour after its 04:05 and 13:05 runs, so the two do not compete for the same
-  # free AI allowance. Run ids keep the old slot names (T04, T13).
+  # Hours (UTC) from which a scoring slot may run: about 06:00 and 15:00 in Bratislava in
+  # winter. Run ids keep the old pipeline's slot names (T04, T13).
   slots: {"04": 5, "13": 14}
   max_events: 25      # strongest incidents shown to the assessing model
 

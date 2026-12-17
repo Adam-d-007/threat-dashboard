@@ -1,14 +1,10 @@
 """Terrorism level per region: components, LLM assessment, gates, disagreement, hysteresis and
 smoothing. One RegionAssessment and one timeseries row per region per run."""
 
-import json
 import logging
 from datetime import date, datetime, timedelta
 
-from pydantic import ValidationError
-
-from ..llm.client import LlmBadOutput, LlmClient, LlmUnavailable, ask
-from ..llm.prompts import assess_system, assess_user
+from ..llm.prompts import assess_user
 from ..llm.schemas import AssessmentOut
 from ..models import AnchorReading, Driver, Event, LlmAssessment, OfficialLevel, RegionAssessment
 from . import gates
@@ -69,39 +65,20 @@ def assessment_of(out: AssessmentOut, known: set[str], model: str | None) -> Llm
                          what_changed_sk=out.what_changed_sk, model=model)
 
 
-def assess_llm(region: str, client: LlmClient | None, contribs: list[tuple[Event, float]],
-               anchors: list[AnchorReading], comps: dict, recent: list[dict],
-               call_limit: int) -> LlmAssessment:
-    """The LLM's reading of the region on the NBAC scale. Any failure returns status
-    'fallback', and the score runs on rules alone."""
-    if client is None or not client.providers:
-        return LlmAssessment(status="disabled")
-    if not client.available or client.calls >= call_limit:
-        return LlmAssessment(status="fallback")
-    user, known = assess_prompt(region, contribs, anchors, comps, recent)
-    try:
-        out = ask(client, assess_system(region), user,
-                  lambda t: AssessmentOut.model_validate(json.loads(t)))
-    except LlmUnavailable:
-        return LlmAssessment(status="fallback")
-    except (json.JSONDecodeError, ValidationError, LlmBadOutput) as e:
-        log.warning("%s assessment failed: %s", region, str(e)[:200])
-        return LlmAssessment(status="fallback")
-    return assessment_of(out, known, client.usage()["model"])
-
-
 def disagree(llm_level: int, rules_level: int) -> bool:
     gap = abs(llm_level - rules_level)
     return gap >= 2 or (gap >= 1 and max(llm_level, rules_level) >= 3)
 
 
 def score_region(region: str, run_id: str, events: list[Event], anchors: list[AnchorReading],
-                 baselines: dict, rows: list[dict], scoring: dict, client: LlmClient | None,
+                 baselines: dict, rows: list[dict], scoring: dict, client,
                  now: datetime, cfg: dict, call_limit: int, assess=None,
                  ) -> tuple[RegionAssessment | None, dict | None]:
     """Score one region. Returns (None, None) when no component has a value: the page then
-    says the indicator is not computed, rather than showing an invented level. assess replaces
-    assess_llm (same arguments); the rebuilt pipeline passes its own."""
+    says the indicator is not computed, rather than showing an invented level. assess is the
+    model's reading, called as assess(region, client, contribs, anchors, comps, recent,
+    call_limit) and returning an LlmAssessment (monitor.scoring passes Claude's); without it
+    the score runs on rules alone. client and call_limit are only passed through to it."""
     contribs = event_contributions(events, region, now, cfg)
     window = (now - timedelta(days=cfg["events"]["baseline_days"])).isoformat()
     region_rows = [r for r in rows if r["region"] == region]
@@ -124,7 +101,8 @@ def score_region(region: str, run_id: str, events: list[Event], anchors: list[An
     recent = [{"run": r["run_id"], "index": r["index"], "level": r["level"]}
               for r in region_rows[-3:]]
     comps = {"events": e_comp.value, "media": m_comp.value, "anchors": a_comp.value}
-    llm = (assess or assess_llm)(region, client, contribs, anchors, comps, recent, call_limit)
+    llm = (assess(region, client, contribs, anchors, comps, recent, call_limit) if assess
+           else LlmAssessment(status="disabled"))
     l_comp = llm_component(llm, cfg)
     p = composite([e_comp, m_comp, a_comp, l_comp]) or 0.0
     raw_level = level_of(p, cfg)

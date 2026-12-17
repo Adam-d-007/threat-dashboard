@@ -6,11 +6,11 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 import yaml
 
-from pipeline.main import CONFIG
-from pipeline.models import AnchorReading, Event
+from monitor.fetching import CONFIG
+from pipeline.models import AnchorReading, Event, LlmAssessment
 from pipeline.score import gates
 from pipeline.score.components import curve, event_contributions
-from pipeline.score.terrorism import disagree, score_region
+from pipeline.score.terrorism import assess_prompt, disagree, score_region
 from pipeline.tools.gkg_replay import INCIDENTS
 from pipeline.tools.gkg_replay import OUT as REPLAYS
 
@@ -96,27 +96,21 @@ def test_disagreement_rule():
     assert disagree(1, 3) and disagree(2, 3) and disagree(4, 3)
 
 
-class LoudLlm:
-    """An LLM that always answers level 4, to force a disagreement with the rules."""
-
-    providers, available, calls, last_provider = ["fake"], True, 0, "fake"
-
-    def complete_json(self, system, user, skip=None):
-        self.calls += 1
-        return json.dumps({"level": 4, "position": "high", "confidence": "high", "drivers": [],
-                           "what_changed_en": "x", "what_changed_sk": "x"})
-
-    def usage(self):
-        return {"model": "fake"}
+def loud(region, _client, contribs, anchors, comps, recent, _limit) -> LlmAssessment:
+    """A model that always answers level 4, to force a disagreement with the rules."""
+    return LlmAssessment(status="ok", level=4, position="high", confidence="high", drivers=[],
+                         what_changed_en="x", what_changed_sk="x", model="fake")
 
 
-class RecordingLlm(LoudLlm):
+class Recording:
+    """loud, keeping the prompt the assessment would send."""
+
     def __init__(self):
         self.prompts = []
 
-    def complete_json(self, system, user, skip=None):
-        self.prompts.append(user)
-        return super().complete_json(system, user, skip)
+    def __call__(self, region, client, contribs, anchors, comps, recent, limit):
+        self.prompts.append(assess_prompt(region, contribs, anchors, comps, recent)[0])
+        return loud(region, client, contribs, anchors, comps, recent, limit)
 
 
 def test_assessment_prompt_summarises_travel_advice():
@@ -126,9 +120,9 @@ def test_assessment_prompt_summarises_travel_advice():
                             url="https://x", scale=["Level 1", "Level 2"], raw="Level 1", level=1,
                             normalized=0.0, as_of=NOW, status="ok", kind="travel", issuer=g)
               for g in ("US", "CA", "DE", "NZ") for cc in eu]
-    llm = RecordingLlm()
+    llm = Recording()
     score_region("EU", "r0", quiet_events(NOW), ANCHORS + travel, {}, [], {"regions": {},
-                 "anchor_history": {}}, llm, NOW, CFG, 5)
+                 "anchor_history": {}}, None, NOW, CFG, 5, assess=llm)
     prompt = llm.prompts[0]
     data = json.loads(prompt.removeprefix("<data>").removesuffix("</data>"))
     summary = data["official_levels"][-1]["travel_advice_countries_per_value"]
@@ -147,8 +141,8 @@ def test_forced_disagreement_keeps_the_gated_rules_level():
                               CFG, 0)
         rows.append(row)
     prev_index = state["regions"]["SK"]["index"]
-    a, row = score_region("SK", "r60", quiet_events(NOW), ANCHORS, {}, rows, state, LoudLlm(),
-                          NOW, CFG, 5)
+    a, row = score_region("SK", "r60", quiet_events(NOW), ANCHORS, {}, rows, state, None,
+                          NOW, CFG, 5, assess=loud)
     assert a.llm.status == "ok" and a.llm.level == 4
     assert a.disagreement and a.rules_level == 2 and a.level == a.rules_level
     # The index follows the rules as well: smoothed from the rules-only pressure.

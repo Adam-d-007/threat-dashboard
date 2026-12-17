@@ -1,6 +1,7 @@
 """Read and write the rebuilt pipeline's files: everything under v2/ of the data branch
 (checked out at --state-dir). v2/state/ is its own memory between runs; the rest of v2/ is what
-the website reads. Nothing outside v2/ is written, so the old pipeline's files are untouched.
+the website reads. The news buffer and media counts outside v2/ are written by
+monitor.collecting through pipeline.store.state.
 A file that exists but does not validate raises: a run must not continue on a broken memory.
 """
 

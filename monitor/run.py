@@ -3,9 +3,8 @@
 Every hour: ingest, label, match, publish. From a scoring slot's hour on, once per slot: score
 and write the brief as well. The workflow commits the state directory to the data branch.
 
-While the old pipeline runs beside this one (design section 12, step 8), this run only reads
-what the old one collects: the hourly buffer, the official levels it read, its media counts
-and its source health. It writes under v2/ only.
+Collection comes first (monitor.collecting): the news buffer and media counts it keeps are the
+two files outside v2/ (rss_buffer.json, baselines.json); everything else is under v2/.
 
 A stage that crashes is recorded as failed with its error, the stages that do not depend on
 it still run, everything is written, and the run exits 1.
@@ -20,12 +19,11 @@ from pathlib import Path
 
 import yaml
 
-from pipeline import main as old_main
 from pipeline.models import SourceHealth
 from pipeline.process.normalize import item_id
 from pipeline.store import state as old_state
 
-from . import collecting, publish, settings, status, store
+from . import collecting, fetching, publish, settings, status, store
 from . import incidents as inc
 from .ai.client import Ai
 from .briefing import brief
@@ -87,10 +85,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     cfg = settings.load()
-    cfg_score = yaml.safe_load((old_main.CONFIG / "scoring.yaml").read_text())
-    sources, queries = old_main.load_config()
+    cfg_score = yaml.safe_load((fetching.CONFIG / "scoring.yaml").read_text())
+    sources, queries = fetching.load_config()
     groups = {s["id"]: s["group"] for s in sources}
-    prefilter_cfg = yaml.safe_load((old_main.CONFIG / "keywords.yaml").read_text())["prefilter"]
+    prefilter_cfg = yaml.safe_load((fetching.CONFIG / "keywords.yaml").read_text())["prefilter"]
     stages: dict[str, Stage] = {}
 
     articles = store.load_articles(d)
@@ -198,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         previous = store.load_public(d, "geopolitics.json")
         geo, stats = brief(articles, GeopoliticsFile.model_validate(previous) if previous
                            else None, baselines, ai, slot is not None, now, cfg["brief"],
-                           cfg_score, old_main.CONFIG)
+                           cfg_score, fetching.CONFIG)
         if slot is None:
             stages["brief"] = Stage(status="skipped", detail="not a scoring hour")
         else:
@@ -211,8 +209,8 @@ def main(argv: list[str] | None = None) -> int:
     geo_out = _stage(stages, "brief", do_brief)
 
     def do_publish():
-        facts = {"tesat": old_main.load_tesat(), "sis_annual": old_main.load_sis_annual(),
-                 "gtd": old_main.load_gtd()}
+        facts = {"tesat": fetching.load_tesat(), "sis_annual": fetching.load_sis_annual(),
+                 "gtd": fetching.load_gtd()}
         summary = publish.summary_file(d, scored, anchors, health, incidents, facts, now)
         publish.incidents_files(d, incidents, corrections, now, cfg["incidents"]["current_days"])
         publish.reports_file(d, articles, now)

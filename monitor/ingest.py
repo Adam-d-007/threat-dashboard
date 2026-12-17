@@ -1,7 +1,7 @@
 """Stage 1, ingest: news items become articles waiting for a label.
 
-While the old pipeline runs beside this one, the items come from its hourly collector's buffer
-(rss_buffer.json), so no news site is fetched twice. The keyword prefilter only decides what is
+The items come from the news buffer (rss_buffer.json) that monitor.collecting fills each hour.
+The keyword prefilter only decides what is
 worth a model's time; it never labels anything.
 """
 

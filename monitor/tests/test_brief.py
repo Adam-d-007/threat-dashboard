@@ -6,8 +6,8 @@ import yaml
 from monitor import settings
 from monitor.ai.client import AiUnavailable
 from monitor.briefing import brief, theatre_reports
+from monitor.fetching import CONFIG
 from monitor.tests.helpers import NOW, FakeAi, label_dict, labelled
-from pipeline.main import CONFIG
 
 CFG = settings.load()["brief"]
 CFG_SCORE = yaml.safe_load((CONFIG / "scoring.yaml").read_text())

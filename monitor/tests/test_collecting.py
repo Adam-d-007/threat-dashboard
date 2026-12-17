@@ -32,7 +32,7 @@ class Network:
         self.fetched, self.anchors_read, self.gkg = [], [], 0
         self.failing = set(failing)
 
-        def fetch_all(sources, queries, since, now, fixtures):
+        def fetch_all(sources, queries, since, now):
             out = {}
             for s in sources:
                 self.fetched.append(s["id"])
@@ -54,9 +54,9 @@ class Network:
             baselines["gkg"]["processed"].append(f"{now:%Y%m%d%H}0000")
             return FetchResult(source_id=source["id"], ok=True, http_status=200)
 
-        monkeypatch.setattr(collecting.old_main, "fetch_all", fetch_all)
+        monkeypatch.setattr(collecting.fetching, "fetch_all", fetch_all)
         monkeypatch.setattr(collecting.anchor_reader, "read_all", read_all)
-        monkeypatch.setattr(collecting.old_main, "run_gkg", run_gkg)
+        monkeypatch.setattr(collecting.fetching, "run_gkg", run_gkg)
 
 
 def by_id(health):
@@ -134,7 +134,7 @@ def test_a_broken_buffer_is_started_again_and_the_run_says_so(tmp_path, monkeypa
 
 
 def test_the_shipped_sources_split_into_hourly_and_twice_daily_as_before():
-    from pipeline.main import load_config
+    from monitor.fetching import load_config
     sources, _ = load_config()
     on = [s for s in sources if s["enabled"]]
     assert {s["adapter"] for s in on if collecting.hourly(s)} == {"rss", "gdelt_doc"}
