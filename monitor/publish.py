@@ -5,7 +5,6 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from pipeline import main as old_main
 from pipeline.models import (
     AnchorReading,
     Diff,
@@ -15,7 +14,7 @@ from pipeline.models import (
     Timeseries,
 )
 
-from . import store
+from . import fetching, store
 from .models import (
     Article,
     Correction,
@@ -63,7 +62,7 @@ def changes(before: dict | None, terrorism: Terrorism | None, anchors: list[Anch
     kept at that scoring; None at the first one."""
     if before is None:
         return Diff()
-    out = old_main.diff({"anchors": before["anchors"], "sources": before["sources"]}, anchors,
+    out = fetching.diff({"anchors": before["anchors"], "sources": before["sources"]}, anchors,
                         health)
     since = datetime.fromisoformat(before["at"])
     out.new_event_ids = [i.id for i in incidents if i.first_seen > since]

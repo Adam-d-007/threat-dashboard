@@ -19,15 +19,13 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from pipeline import anchors as anchor_reader
-from pipeline import collect as old_collect
-from pipeline import main as old_main
 from pipeline.adapters.base import FetchResult
 from pipeline.health import source_health
 from pipeline.models import AnchorReading, RssBuffer, SourceHealth
 from pipeline.process.dedupe import dedupe
 from pipeline.store import state as buffer_store
 
-from . import store
+from . import fetching, store
 
 log = logging.getLogger("monitor.collect")
 
@@ -78,16 +76,16 @@ def collect(state_dir: Path, sources: list[dict], queries: list[dict], now: date
         log.exception("rss_buffer.json is invalid; starting a new buffer")
         buf, reset = RssBuffer(schema_version=1, updated_at=now, items=[]), True
     seen = load_seen(state_dir)
-    since = old_collect.gdelt_since(buf.health, now)
-    results = old_main.fetch_all(every_hour, queries, since, now, False)
-    fresh = old_main.normalize_all(every_hour, results, now, seen)
-    buffer_health = old_collect.update_health(buf.health, results, now)
+    since = fetching.gdelt_since(buf.health, now)
+    results = fetching.fetch_all(every_hour, queries, since, now)
+    fresh = fetching.normalize_all(every_hour, results, now, seen)
+    buffer_health = fetching.update_health(buf.health, results, now)
     slot_results: dict[str, FetchResult] = {}
     if slot:
-        slot_results = old_main.fetch_all(twice_daily, queries, since, now, False)
-        fresh += old_main.normalize_all(twice_daily, slot_results, now, seen)
+        slot_results = fetching.fetch_all(twice_daily, queries, since, now)
+        fresh += fetching.normalize_all(twice_daily, slot_results, now, seen)
     old_ids = {i.id for i in buf.items}
-    kept = [i for i in dedupe(buf.items + fresh) if now - i.fetched_at <= old_collect.KEEP]
+    kept = [i for i in dedupe(buf.items + fresh) if now - i.fetched_at <= fetching.KEEP]
     buffer_store.write_buffer(state_dir, kept, now, buffer_health)
     for i in kept:
         if i.published_estimated:
@@ -100,14 +98,14 @@ def collect(state_dir: Path, sources: list[dict], queries: list[dict], now: date
         anchors = anchor_reader.read_all([a.model_dump(mode="json") for a in anchors], now)
         if gkg:
             baselines = buffer_store.load_baselines(state_dir)
-            slot_results[gkg["id"]] = old_main.run_gkg(gkg, baselines, now)
+            slot_results[gkg["id"]] = fetching.run_gkg(gkg, baselines, now)
             buffer_store.write_baselines(state_dir, baselines)
 
     # Health, as the old pipeline recorded it: a source fetched hourly is ok while it has
     # succeeded in the last 6 hours (GDELT: 24), so one failed hour is not an alarm; the others
     # by this run's fetch, and between scoring hours they keep their last record.
     previous = load_health(state_dir)
-    results_now = old_main.collected_health(every_hour, kept, buffer_health,
+    results_now = fetching.collected_health(every_hour, kept, buffer_health,
                                             now - COUNT_WINDOW, now) | slot_results
     health = []
     for s in sources:
