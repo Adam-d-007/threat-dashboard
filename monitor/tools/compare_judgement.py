@@ -1,12 +1,12 @@
-"""Opus against Fable on the judgement work, run once by hand:
+"""Models side by side on the judgement work, run once by hand:
 python -m monitor.tools.compare_judgement --state-dir state --out report.md
 
 On a copy of the live state (nothing is written back), writes every theatre's brief and both
-regions' level assessments twice: once with Claude Opus 5.5 (today's model) and once with
-Claude Fable 5.2. The report shows the two as A and B in a random order, so the writing can be
-judged without knowing which model wrote it; which is which, and what each cost, is printed
-only to the log. Matching is not compared: it has no answer to check against without a person
-reading every case. Needs ANTHROPIC_API_KEY; costs a few dollars at most.
+regions' level assessments once per model: Claude Opus 5.5 (today's model), Claude Opus 5.6
+and Claude Fable 5.2. The report shows them as A, B and C in a random order, so the writing
+can be judged without knowing which model wrote it; which is which, and what each cost, is
+printed only to the log. Matching is not compared: it has no answer to check against
+without a person reading every case. Needs ANTHROPIC_API_KEY; costs a few dollars at most.
 """
 
 import argparse
@@ -25,7 +25,7 @@ from ..ai.client import Ai
 from ..briefing import brief
 from ..scoring import score
 
-MODELS = ("opus_55", "fable_52")
+MODELS = ("opus_55", "opus_56", "fable_52")
 
 
 def run_model(name: str, d: Path, cfg: dict, cfg_score: dict, now: datetime) -> dict:
@@ -86,24 +86,27 @@ def main(argv: list[str] | None = None) -> int:
 
     order = list(MODELS)
     random.shuffle(order)
-    print("KEY (do not show before judging):", {"A": order[0], "B": order[1]})
-    a, b = (results[n] for n in order)
-    lines = [f"# Opus 5.5 or Fable 5.2: blind comparison ({now:%d %B %Y, %H:%M} UTC)", "",
-             "The same reports and the same prompt went to both models. Which is A and which "
-             "is B is decided at random and kept out of this file.", ""]
+    letters = "ABC"[:len(order)]
+    print("KEY (do not show before judging):", dict(zip(letters, order, strict=True)))
+    shown = [results[n] for n in order]
+    lines = [f"# Blind comparison of {len(order)} models ({now:%d %B %Y, %H:%M} UTC)", "",
+             "The same reports and the same prompt went to every model. Which letter is which "
+             "model is decided at random and kept out of this file.", ""]
     lines.append("## Brief, by theatre")
-    for ta, tb in zip(a["geo"].theatres, b["geo"].theatres, strict=True):
-        lines += ["", f"### {ta.name_sk}", "", "**A**", "", *theatre_text(ta), "", "**B**", "",
-                  *theatre_text(tb)]
+    for ts in zip(*(r["geo"].theatres for r in shown), strict=True):
+        lines += ["", f"### {ts[0].name_sk}"]
+        for letter, t in zip(letters, ts, strict=True):
+            lines += ["", f"**{letter}**", "", *theatre_text(t)]
     lines += ["", "## Terrorism level assessment (the model's reading; the rules are weighed "
               "separately)"]
-    if a["terrorism"] and b["terrorism"]:
+    if all(r["terrorism"] for r in shown):
         for region in ("SK", "EU"):
-            ra, rb = getattr(a["terrorism"], region), getattr(b["terrorism"], region)
-            lines += ["", f"### {region} (rules: level {ra.rules_level})", "", "**A**", "",
-                      *region_text(ra), "", "**B**", "", *region_text(rb)]
+            rs = [getattr(r["terrorism"], region) for r in shown]
+            lines += ["", f"### {region} (rules: level {rs[0].rules_level})"]
+            for letter, r in zip(letters, rs, strict=True):
+                lines += ["", f"**{letter}**", "", *region_text(r)]
     else:
-        lines += ["", "No level could be computed from the stored data."]
+        lines += ["", "No level could be computed from the stored data for every model."]
     args.out.write_text("\n".join(lines) + "\n")
     print(f"report written to {args.out}")
     return 0

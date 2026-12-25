@@ -1,6 +1,6 @@
 name: compare-judgement
 
-# One-off (2026-12-25): Claude Fable 5.2 against Claude Opus 5.5 on the brief and the level
+# One-off (2026-12-25): Claude Opus 5.5, Opus 5.6 and Fable 5.2 on the brief and the level
 # assessments, from the live data. Reads the data branch, commits nothing, costs a few dollars
 # of the API credit at most. The report is printed between REPORT markers in the log. Delete
 # after use.
