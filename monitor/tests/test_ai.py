@@ -237,11 +237,14 @@ def test_the_shipped_settings_ask_claude_first_and_keep_the_free_models_as_backu
     cfg = settings.load()["ai"]
     tasks = cfg["tasks"]
     assert tasks["label"]["models"] == ["sonnet_55", "haiku_55", "gemini_36", "groq_120b"]
-    assert all(tasks[t]["models"][0] == "opus_55" for t in ("match", "assess", "brief"))
+    assert tasks["match"]["models"][0] == "opus_55"
+    assert all(tasks[t]["models"][:2] == ["fable_52", "opus_56"] for t in ("assess", "brief"))
     assert cfg["models"]["sonnet_55"]["model"] == "claude-sonnet-5-5"
     assert cfg["models"]["haiku_55"]["model"] == "claude-haiku-5-5"
     assert cfg["models"]["opus_55"]["model"] == "claude-opus-5-5"
-    assert cfg["monthly_cap_usd"] == {"anthropic": 80}
+    assert cfg["models"]["opus_56"]["model"] == "claude-opus-5-6"
+    assert cfg["models"]["fable_52"]["model"] == "claude-fable-5-2"
+    assert cfg["monthly_cap_usd"] == {"anthropic": 150}
 
 
 # --- Claude ---------------------------------------------------------------------------------
