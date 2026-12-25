@@ -18,13 +18,17 @@ ai:
                interval_s: 1, timeout_s: 120, price: [0.10, 0.50]}
     opus_55: {provider: anthropic, model: claude-opus-5-5, effort: medium, max_output: 16000,
               fallbacks: true, interval_s: 1, timeout_s: 300, price: [4.0, 20.0]}
-    # Opus 5.6 (same price as 5.5; Anthropic's suggested starting model since late 2026): in no
-    # task yet, compared by monitor.tools.compare_judgement (2026-12-25).
+    # Opus 5.6 (same price as 5.5; Anthropic's suggested starting model since late 2026): the
+    # first backup for the brief and the assessments.
     opus_56: {provider: anthropic, model: claude-opus-5-6, effort: medium, max_output: 16000,
               fallbacks: true, interval_s: 1, timeout_s: 300, price: [4.0, 20.0]}
-    # Fable 5.2 ($8/$40, twice Opus): in no task yet. monitor.tools.compare_judgement puts it
-    # beside Opus on the brief and the assessments (2026-12-25). Its thinking is always on;
-    # Anthropic advises starting at effort high. It can take minutes on one call.
+    # Fable 5.2 ($8/$40, twice Opus) writes the brief and the assessments from 2026-12-25. In a
+    # blind comparison that day (monitor.tools.compare_judgement: six theatres and both regions
+    # from the same data) it was the only one of Opus 5.5, Opus 5.6 and Fable to use the right
+    # Slovak term for a cruise missile, gave a Slovak angle in five of six theatres, and its
+    # assessments named single-source and unverified reports as such. It cost $0.91 for the
+    # round against $0.33 (Opus 5.5) and $0.31 (Opus 5.6): more output as well as the price.
+    # Its thinking is always on; Anthropic advises starting at effort high.
     fable_52: {provider: anthropic, model: claude-fable-5-2, effort: high, max_output: 16000,
                fallbacks: true, interval_s: 1, timeout_s: 600, price: [8.0, 40.0]}
     # Sonnet 5.5 labels (from 2026-11-21): on 48 real articles it agreed with Opus on the topic
@@ -50,13 +54,15 @@ ai:
   tasks:
     label: {models: [sonnet_55, haiku_55, gemini_36, groq_120b], max_output: 4096}
     match: {models: [opus_55, groq_120b, groq_20b, gemini_36], max_output: 2048}
-    assess: {models: [opus_55, groq_120b, gemini_36], max_output: 3000}
-    brief: {models: [opus_55, groq_120b, gemini_36], max_output: 3000}
+    # Matching stays on Opus 5.5: the 2026-12-25 comparison did not cover it.
+    assess: {models: [fable_52, opus_56, groq_120b, gemini_36], max_output: 3000}
+    brief: {models: [fable_52, opus_56, groq_120b, gemini_36], max_output: 3000}
   # Estimated spend in a calendar month after which Claude is left alone until the next
-  # month and the free models carry on. The credit is $100; expected spend with Sonnet
-  # labelling is about $55 to $65 (2026-11-21), so this leaves a margin for a busy month and for
-  # the estimate itself. The Claude Console's spend limit (about $90) is the enforced one.
-  monthly_cap_usd: {anthropic: 80}
+  # month and the free models carry on. The credit is $240 a month (from December 2026).
+  # Measured spend was about $53 a month with Opus judging; Fable on the brief and the
+  # assessments adds about $35 (the comparison's cost ratio over two scorings a day), so
+  # about $90 is expected. The Claude Console's own spend limit must sit above this cap.
+  monthly_cap_usd: {anthropic: 150}
   strikes: 2          # failures in a row after which a model is left alone for the run
   max_wait_s: 90      # a rate limit that asks for at most this long is waited out
 

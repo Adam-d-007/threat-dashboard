@@ -2,8 +2,8 @@
 python -m monitor.tools.compare_judgement --state-dir state --out report.md
 
 On a copy of the live state (nothing is written back), writes every theatre's brief and both
-regions' level assessments once per model: Claude Opus 5.5 (today's model), Claude Opus 5.6
-and Claude Fable 5.2. The report shows them as A, B and C in a random order, so the writing
+regions' level assessments once per model: Claude Opus 5.5 (used until 2026-12-25), Opus 5.6
+and Fable 5.2. The report shows them as A, B and C in a random order, so the writing
 can be judged without knowing which model wrote it; which is which, and what each cost, is
 printed only to the log. Matching is not compared: it has no answer to check against
 without a person reading every case. Needs ANTHROPIC_API_KEY; costs a few dollars at most.
