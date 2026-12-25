@@ -1,0 +1,37 @@
+name: compare-judgement
+
+# One-off (2026-12-25): Claude Fable 5.2 against Claude Opus 5.5 on the brief and the level
+# assessments, from the live data. Reads the data branch, commits nothing, costs a few dollars
+# of the API credit at most. The report is printed between REPORT markers in the log. Delete
+# after use.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check out the data branch into ./state
+        uses: actions/checkout@v7
+        with:
+          ref: data
+          path: state
+
+      - uses: astral-sh/setup-uv@v10.3.0 # no floating major tag exists
+
+      - run: uv sync --frozen --no-dev
+
+      - name: Compare
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          uv run python -m monitor.tools.compare_judgement --state-dir state --out report.md
+          echo "=====REPORT START====="
+          cat report.md
+          echo "=====REPORT END====="

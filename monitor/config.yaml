@@ -18,6 +18,11 @@ ai:
                interval_s: 1, timeout_s: 120, price: [0.10, 0.50]}
     opus_55: {provider: anthropic, model: claude-opus-5-5, effort: medium, max_output: 16000,
               fallbacks: true, interval_s: 1, timeout_s: 300, price: [4.0, 20.0]}
+    # Fable 5.2 ($8/$40, twice Opus): in no task yet. monitor.tools.compare_judgement puts it
+    # beside Opus on the brief and the assessments (2026-12-25). Its thinking is always on;
+    # Anthropic advises starting at effort high. It can take minutes on one call.
+    fable_52: {provider: anthropic, model: claude-fable-5-2, effort: high, max_output: 16000,
+               fallbacks: true, interval_s: 1, timeout_s: 600, price: [8.0, 40.0]}
     # Sonnet 5.5 labels (from 2026-11-21): on 48 real articles it agreed with Opus on the topic
     # of all 47 it labelled and on the kind of report for 34, against Haiku's 39 of 40 and 25
     # of 40, for $0.15 (Haiku $0.007, Opus $0.36). At low effort it hardly thinks: with thinking
@@ -99,5 +104,5 @@ status:
   min_press_ok: 10
   max_wait_hours: 6   # an article waiting longer for a label makes the run degraded
   max_brief_hours: 24
-  max_score_hours: 14
+  max_score_hours: 16  # slots at 05 and 14 UTC are 15 hours apart overnight
   alert_after_hours: 24

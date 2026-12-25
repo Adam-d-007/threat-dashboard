@@ -39,7 +39,7 @@ run. The status card on the sources page says why runs are not ok.
 - **A run crashed:** open the run in Actions and read the red step's log. The last good files
   stay live.
 - **Degraded runs:** a run is degraded when fewer than 10 press sources are fresh, an article has
-  waited more than 6 hours for a label, the levels were not computed in 14 hours or the last
+  waited more than 6 hours for a label, the levels were not computed in 16 hours or the last
   scoring had no model assessment, or a theatre's brief was not written. A single failed or
   stale source does not make a run degraded; it shows as a banner on the site and on the sources
   page (next section). GDELT answers GitHub's servers with HTTP 429 (too many requests) about every second
